@@ -1,0 +1,4 @@
+last_event*.txt
+.env
+.venv/
+__pycache__/
