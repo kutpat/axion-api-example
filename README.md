@@ -18,7 +18,7 @@ What it does for you:
 
 - remembers the last event in `last_event.txt`, so after a restart you get what you missed
 - connects again by itself, and waits as long as the API asks it to
-- checks the signature, so nobody can slip you a made-up signal
+- checks the signature of every message and signal
 
 It places no trades and has no opinion on what you do with a signal.
 

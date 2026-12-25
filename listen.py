@@ -22,8 +22,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 API = os.environ.get("AXION_API_URL", "https://api.axioncrypto.net/v1")
 KEY = os.environ.get("AXION_API_KEY", "")
 
-# Made-up data has event numbers of its own, and it is signed with a key that everybody has,
-# so a live key must not trust it.
+# Made-up data has event numbers and a signing key of its own.
 if KEY.startswith("axion_test_"):
     LAST = Path(__file__).with_name("last_event_test.txt")
     SIGNED_BY = {"test": "9W054dIMSBwh3M6IWYlUxQJ2dStrwl7lwCgkvMUNVTg"}
@@ -54,8 +53,8 @@ def unpack(text):
     return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
 
 
-def is_genuine(item):
-    """Whether Axion signed this message or signal exactly as it is here."""
+def is_signed(item):
+    """Whether the signature of this message or signal is right."""
     signer, _, signature = item["signature"].partition(".")
     if signer not in SIGNED_BY:
         return False
@@ -97,10 +96,10 @@ def main():
                     print("Connected. Waiting for events.")
                 elif event["type"].startswith("connection."):
                     continue
-                elif is_genuine(event.get("signal") or event["message"]):
+                elif is_signed(event.get("signal") or event["message"]):
                     on_event(event)
                 else:
-                    print("Not signed by Axion, so I leave it out:", event["type"])
+                    print("Wrong signature, so I leave it out:", event["type"])
                 after = event["number"]
                 if not case:
                     LAST.write_text(str(after))
