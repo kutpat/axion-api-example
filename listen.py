@@ -82,9 +82,19 @@ def stream(after, case):
                 yield json.loads(line[5:])
 
 
+def whats_off(event, before):
+    """Axion can switch messages or signals off for a while. What happens then isn't sent later,
+    so if you keep a list, load /messages or /signals again once they are back on."""
+    off = [name for name in ("messages", "signals") if event[name] == "off"]
+    if off != before:
+        print("Switched off right now:", " and ".join(off) or "nothing any more")
+    return off
+
+
 def main():
     case = sys.argv[1] if len(sys.argv) > 1 else None
     after = int(LAST.read_text()) if LAST.exists() and not case else None
+    off = []
     wait = 1
     while True:
         try:
@@ -92,10 +102,11 @@ def main():
                 wait = 1
                 if event["type"] == "connection.closing":
                     raise Refused(event)
-                if event["type"] == "connection.opened" and after is None:
+                if event["type"].startswith("connection."):
+                    off = whats_off(event, off)
+                    if after is not None:
+                        continue
                     print("Connected. Waiting for events.")
-                elif event["type"].startswith("connection."):
-                    continue
                 elif is_signed(event.get("signal") or event["message"]):
                     on_event(event)
                 else:
