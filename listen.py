@@ -19,7 +19,7 @@ import httpx
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-API = os.environ.get("AXION_API_URL", "https://api.axioncrypto.net/v1")
+API = os.environ.get("AXION_API_URL", "https://api.axioncrypto.net")
 KEY = os.environ.get("AXION_API_KEY", "")
 
 # Made-up data has event numbers and a signing key of its own.
@@ -70,10 +70,12 @@ def is_signed(item):
 
 def stream(after, case):
     """Everything the API sends, until the connection ends."""
-    asked = {name: value for name, value in {"after": after, "simulate": case}.items() if value}
+    asked = {"after": after, "simulate": case}
+    asked = {name: value for name, value in asked.items() if value is not None}
     headers = {"Authorization": f"Bearer {KEY}", "User-Agent": "axion-api-example"}
+    url = f"{API}/v1/stream"
     # There is a sign of life every 15 seconds. After 45 without one the connection is dead.
-    with httpx.stream("GET", f"{API}/stream", params=asked, headers=headers, timeout=45) as answer:
+    with httpx.stream("GET", url, params=asked, headers=headers, timeout=45) as answer:
         if "problem+json" in answer.headers.get("content-type", ""):
             raise Refused(json.loads(answer.read()))
         answer.raise_for_status()
@@ -84,7 +86,7 @@ def stream(after, case):
 
 def whats_off(event, before):
     """Axion can switch messages or signals off for a while. What happens then isn't sent later,
-    so if you keep a list, load /messages or /signals again once they are back on."""
+    so if you keep a list, load /v1/messages or /v1/signals again once they are back on."""
     off = [name for name in ("messages", "signals") if event[name] == "off"]
     if off != before:
         print("Switched off right now:", " and ".join(off) or "nothing any more")
@@ -97,29 +99,32 @@ def main():
     off = []
     wait = 1
     while True:
+        began = time.monotonic()
         try:
             for event in stream(after, case):
-                wait = 1
+                if time.monotonic() - began > 15:
+                    wait = 1
                 if event["type"] == "connection.closing":
                     raise Refused(event)
+                if event["type"] == "connection.opened":
+                    print("Connected.")
                 if event["type"].startswith("connection."):
                     off = whats_off(event, off)
-                    if after is not None:
-                        continue
-                    print("Connected. Waiting for events.")
                 elif is_signed(event.get("signal") or event["message"]):
                     on_event(event)
                 else:
                     print("Wrong signature, so I leave it out:", event["type"])
-                after = event["number"]
-                if not case:
-                    LAST.write_text(str(after))
+                # connection.alive has a number too: we have everything up to it.
+                if "number" in event:
+                    after = event["number"]
+                    if not case:
+                        LAST.write_text(str(after))
             print("The connection ended.")
         except Refused as no:
             print(no)
             if no.answer["code"] == "event_too_old":
                 # We were away for more than 30 days. If you keep a list of signals or
-                # messages, load /signals and /messages again here.
+                # messages, load /v1/signals and /v1/messages again here.
                 after = no.answer["event_number"]
                 if not case:
                     LAST.write_text(str(after))
