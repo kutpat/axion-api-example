@@ -121,6 +121,8 @@ def main():
                 # We were away for more than 30 days. If you keep a list of signals or
                 # messages, load /signals and /messages again here.
                 after = no.answer["event_number"]
+                if not case:
+                    LAST.write_text(str(after))
             elif not no.answer["retry"]:
                 sys.exit(1)
             wait = no.answer.get("retry_after") or wait
