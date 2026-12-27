@@ -23,4 +23,6 @@ What it does for you:
 
 It places no trades and has no opinion on what you do with a signal.
 
+Use and change it as you like.
+
 With a test key you can play single cases, for example `python listen.py signal_closed` or `python listen.py bad_signature`. The docs have the full list.
